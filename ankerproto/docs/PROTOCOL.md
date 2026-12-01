@@ -452,6 +452,23 @@ Be explicit about the boundaries of this work:
 5. **Some opcodes are ambiguous.** `0x0022` is both `getAesKeyReq` and
    `scanWifiReq`; `0x0023` is both `bindUserIdReq` and `getWifiListReq`. Which
    meaning applies is decided by the device state/group, not the opcode alone.
+6. **A status opcode is not a family constant.** A first alt-8c85 device
+   (serial `ASHDJVV1G03702289`, firmware `v0.0.5.1`, advertised as `Charging`,
+   no registry match) completes the plaintext handshake, returns a 16-byte
+   session key and answers in the checksum-inclusive framing — but replies to
+   `0x0500` (group `0x11`, TLV `A1=0x21`) with a single tag and nothing else:
+
+   ```
+   -->  ff091a000300114500228dc4686c8fb7f9572361ac9051d89e2b   (A1 01 21, AES)
+   <--  ff091a000301114d00ba46ad48b1699c7d727ac242614fe734e6   (A1 01 31 after decrypt)
+   ```
+
+   So on this hardware `0x0500` is acknowledged with `A1 = 0x31` but carries no
+   port, battery or temperature tags. Which opcode *does* return telemetry here
+   is still open; the client now tries the family's charger layout (`0x0200`,
+   group `0x0f`) and live power (`0x050E`) before reporting the attempt log.
+   A capture from a second alt-8c85 device would settle it.
+
 
 ---
 

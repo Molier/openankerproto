@@ -103,6 +103,17 @@ export class DeviceInfo {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * True when a parsed status carries at least one real measurement, i.e. the
+ * device reply was understood rather than merely well-formed.
+ * @param {BatteryStatus} status
+ */
+export function statusHasMeasurements(status) {
+  return Boolean(Object.keys(status.ports ?? {}).length)
+    || status.batteryPercent !== null
+    || status.totalOutputW !== null;
+}
+
 export class AnkerSession {
   /**
    * @param {Transport} transport
@@ -314,25 +325,93 @@ export class AnkerSession {
 
   // -- commands -------------------------------------------------------
 
-  /** Full status dump (0x0500). */
-  async readStatus() {
+  /**
+   * The status commands this device could plausibly answer, in the order worth
+   * trying. The first entry is the one this SKU is known to use; the rest are
+   * only consulted by {@link readStatusResilient} when the first reply carries
+   * no measurements at all.
+   */
+  _statusAttempts() {
     const charger = this.info.sku === "A2345" && this.transport.family?.name === "alt-8c85";
-    const tags = [new Tlv(0xa1, Uint8Array.of(0x21))];
-    if (charger) {
-      tags.push(new Tlv(0xa2, Uint8Array.of(4)));
+    const clockTags = () => {
       // ZXCommandTransformer appends the typed timestamp to every setting query.
       const timestamp = new Uint8Array(5);
       timestamp[0] = 3; // uint32 data type
       new DataView(timestamp.buffer).setUint32(1, Math.floor(Date.now() / 1000), true);
-      tags.push(new Tlv(0xfe, timestamp));
-    }
+      return new Tlv(0xfe, timestamp);
+    };
     // The recovered Dart list stores tagged 0x42, which represents byte 0x21.
-    const frame = await this._exchange(charger ? 0x0200 : Opcode.POST_A17B1_DEVICE_INFO_REQ,
-      tags, { group: charger ? 0x0f : this.statusGroup });
-    const status = charger ? this.parseChargerStatus(frame.payload) : this.parseStatus(frame.payload, { live: false });
+    const probeTag = () => new Tlv(0xa1, Uint8Array.of(0x21));
+    const chargerAttempt = {
+      label: "0x0200 charger all-info",
+      command: 0x0200,
+      group: 0x0f,
+      tags: [probeTag(), new Tlv(0xa2, Uint8Array.of(4)), clockTags()],
+      parse: (payload) => this.parseChargerStatus(payload),
+    };
+
+    if (charger) return [chargerAttempt];
+
+    const attempts = [
+      {
+        label: "0x0500 status",
+        command: Opcode.POST_A17B1_DEVICE_INFO_REQ,
+        group: this.statusGroup,
+        tags: [probeTag()],
+        parse: (payload) => this.parseStatus(payload, { live: false }),
+      },
+    ];
+    // Same GATT family as the A2345, so the charger layout is the only other
+    // shape this hardware is known to speak. Observed on firmware v0.0.5.1
+    // (serial ASHDJVV1…): 0x0500 answers a lone A1=0x31 tag and nothing else,
+    // which the power-bank decoder reads as "no measurements".
+    if (this.transport.family?.name === "alt-8c85") attempts.push(chargerAttempt);
+    attempts.push({
+      label: "0x050E live power",
+      command: OP_LIVE_POWER,
+      group: this.statusGroup,
+      tags: [probeTag()],
+      parse: (payload) => this.parseStatus(payload, { live: true }),
+    });
+    return attempts;
+  }
+
+  /** Run one status attempt and apply the per-model decorations. */
+  async _readStatusVia(attempt) {
+    const frame = await this._exchange(attempt.command, attempt.tags, { group: attempt.group });
+    const status = attempt.parse(frame.payload);
     if (this.transport.isDemo && this.info.sku === 'A2345') status.settings = { ...this.transport.settings };
     if (this.clockTheme && status.settings) status.settings.holiday = this.clockTheme.holiday;
     return status;
+  }
+
+  /** Full status dump (0x0500). */
+  async readStatus() {
+    return this._readStatusVia(this._statusAttempts()[0]);
+  }
+
+  /**
+   * Status read that keeps trying the layouts this hardware may use, and fails
+   * with the evidence when none of them returns a measurement. Used by the UI so
+   * an unsupported firmware reports what it actually said instead of a generic
+   * failure that retries forever.
+   */
+  async readStatusResilient() {
+    const tried = [];
+    for (const attempt of this._statusAttempts()) {
+      const status = await this._readStatusVia(attempt);
+      const tags = Object.keys(status.rawTags ?? {})
+        .map((tag) => `0x${Number(tag).toString(16).toUpperCase()}`)
+        .join(", ");
+      tried.push({ label: attempt.label, tags: tags || "none", status });
+      this.lastStatusAttempts = tried;
+      if (statusHasMeasurements(status)) return status;
+    }
+    const detail = tried.map((t) => `${t.label} → tags ${t.tags}`).join("; ");
+    const error = new Error(`The device answered but returned no measurements (${detail}).`);
+    error.code = "NO_MEASUREMENTS";
+    error.attempts = tried;
+    throw error;
   }
 
   // Recovered A2345DeviceCommands::parseDeviceAllInfo / parseChargePortInfo.

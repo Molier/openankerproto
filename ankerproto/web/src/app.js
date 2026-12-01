@@ -69,6 +69,8 @@ let session = null;
 let busy = false;
 let browserCanConnect = bluetoothAvailable();
 let refreshing = false;
+/** Consecutive replies the device gave that we could not decode. */
+let emptyReads = 0;
 /** Name + UUID family of the active connection, from connect() or the demo. */
 let connectionInfo = null;
 /** Registry entry for the connected model, when we can identify it. */
@@ -459,6 +461,7 @@ async function connect(_event, authorizedDevice = null) {
     logLine(`connected to ${connectionInfo.name} (${connectionInfo.family.name})`, "info");
 
     session = new AnkerSession(transport, { timeout: 5000, onLog: onProtocolLog });
+    emptyReads = 0;
     setConnectStatus("Handshaking… do not touch the device.", "connecting");
 
     const device = await session.connect({
@@ -527,6 +530,7 @@ function handleDisconnect() {
   el.connectBtn.classList.remove("is-connected");
   setBadge("disconnected");
   setConnectStatus("Device disconnected.");
+  emptyReads = 0;
   el.connectBtn.disabled = !demoMode() && !browserCanConnect;
   el.disconnectBtn.disabled = true;
   transport = null;
@@ -544,6 +548,7 @@ async function disconnect() {
   el.connectBtn.classList.remove("is-connected");
   setBadge("disconnected");
   setConnectStatus("Disconnected.");
+  emptyReads = 0;
   el.connectBtn.disabled = !demoMode() && !browserCanConnect;
   el.disconnectBtn.disabled = true;
   showDemoBanner(false);
@@ -560,11 +565,9 @@ async function refresh() {
   $("poll-status").textContent = "Reading device…";
   $("retry-status").hidden = true;
   try {
-    const status = await currentSession.readStatus();
+    const status = await currentSession.readStatusResilient();
     if (session === currentSession) {
-      if (!Object.keys(status.ports).length && status.batteryPercent === null && status.totalOutputW === null) {
-        throw new Error("The device reply did not contain supported measurements.");
-      }
+      emptyReads = 0;
       renderStatus(status);
       setBadge("connected", "connected");
       setConnectStatus(demoMode() ? "Demo device connected. This is simulated data." : "Connected. Device measurements received.", "connected");
@@ -575,6 +578,25 @@ async function refresh() {
     if (session !== currentSession) return;
     setBadge(telemetryHistory.samples.length ? "read delayed" : "setup incomplete", "error");
     $("retry-status").hidden = false;
+    if (err?.code === "NO_MEASUREMENTS") {
+      // The device is answering; it just does not speak a layout we can decode.
+      // Retrying on a timer only spams BLE, so pause and ask for the log once.
+      emptyReads += 1;
+      const paused = emptyReads >= 2 && el.pollToggle.checked;
+      if (paused) stopPolling();
+      if (err.attempts) {
+        for (const attempt of err.attempts) {
+          logLine(`  ${attempt.label}: tags ${attempt.tags}`, "info");
+        }
+      }
+      setConnectStatus(
+        `The device answers, but none of its replies contained measurements (${err.message}).`
+          + " This model or firmware is not supported yet — copy the connection log below into a GitHub issue."
+          + (paused ? " Auto-refresh paused so the device is not polled continuously." : ""),
+        "error",
+      );
+      return;
+    }
     setConnectStatus(telemetryHistory.samples.length
       ? `Latest read failed: ${err.message}. ${el.pollToggle.checked ? 'Auto-refresh will retry.' : 'Press Refresh now to retry.'}`
       : "Bluetooth handshake completed, but the device is not ready: measurements could not be read. Connection setup is incomplete.", "error");
