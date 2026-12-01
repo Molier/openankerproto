@@ -3,7 +3,11 @@ export const CHARGER_SETTINGS = {
   brightness: [0x0204, 0, 100], timeout: [0x0203, 0, 4], priority: [0x020c, 0, 15],
   clockFormat: [0x0210, 0, 1], chargingMode: [0x0206, 1, 4], rotation: [0x020e, 0, 1], holiday: [0x020f, 0, 1],
 };
-export const CHARGER_TAGS = { 0xb1: 'Charging mode', 0xb3: 'Screen brightness (%)', 0xb4: 'Knob direction', 0xb5: 'Screen timeout', 0xb9: 'Clock schedule', 0xb7: 'Device feature flags', 0xa4: 'C1 measurements', 0xa5: 'C2 measurements', 0xa6: 'C3 measurements', 0xa7: 'C4 measurements', 0xa8: 'A1 measurements', 0xa9: 'A2 measurements' };
+// Port slots are labelled by slot, not by connector: the same tag is C1 on a
+// six-port A2345 (0xa4) and on a three-port A2687 (0xa5), so a fixed
+// tag-to-connector name here would be wrong for one of them. The panel names the
+// connectors after the model; the log stays factual.
+export const CHARGER_TAGS = { 0xb1: 'Charging mode', 0xb3: 'Screen brightness (%)', 0xb4: 'Knob direction', 0xb5: 'Screen timeout', 0xb9: 'Clock schedule', 0xb7: 'Device feature flags', 0xa4: 'port slot 0xA4', 0xa5: 'port slot 0xA5', 0xa6: 'port slot 0xA6', 0xa7: 'port slot 0xA7', 0xa8: 'port slot 0xA8', 0xa9: 'port slot 0xA9' };
 export function settingBytes(setting, value) {
   if (setting === 'clockSchedule') {
     if (!Array.isArray(value) || value.length !== 5 || value.some(v => !Number.isInteger(v)) ||

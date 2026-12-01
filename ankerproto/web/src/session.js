@@ -131,6 +131,12 @@ export class AnkerSession {
     this.statusGroup = statusGroup;
 
     this.info = new DeviceInfo();
+    /**
+     * Registry entry for the connected model, set by the app once identified.
+     * Port naming for the charger layout depends on it: the same TLV tag means a
+     * different connector on a three-port charger than on a six-port one.
+     */
+    this.model = null;
     /** @type {AesContext|null} */
     this.crypto = null;
     this.sessionKey = null;
@@ -427,24 +433,64 @@ export class AnkerSession {
     throw error;
   }
 
+  /**
+   * Port names for the charger 0x0200 layout.
+   *
+   * The slot base is a property of the *model*, not of the family: the A2345
+   * (250W, six connectors) puts C1..A2 on A4..A9, while the A2687 (160W, three
+   * connectors) puts C1..C3 on A5..A7 — independently reverse-engineered in
+   * flip-dots/SolixBLE (`prime_charger_250w.py` vs `prime_charger_160w.py`), and
+   * confirmed on hardware for this A2345 entry.
+   *
+   * So the fixed six-slot map is only correct for a model we have evidence for.
+   * For anything else the honest thing is to number the ports the device
+   * actually reported, in the order it reported them: a three-connector charger
+   * then shows C1..C3 instead of inheriting C2..C4 from a six-port sibling.
+   *
+   * @param {object|null} model resolved registry model, if any
+   * @returns {{fixed: object|null, sequential: boolean}}
+   */
+  static chargerPortLayout(model) {
+    if (model?.chargerPortTags) return { fixed: model.chargerPortTags, sequential: false };
+    if (model?.sku === "A2345") {
+      return {
+        fixed: { 0xa4: "C1", 0xa5: "C2", 0xa6: "C3", 0xa7: "C4", 0xa8: "A1", 0xa9: "A2" },
+        sequential: false,
+      };
+    }
+    return { fixed: null, sequential: true };
+  }
+
   // Recovered A2345DeviceCommands::parseDeviceAllInfo / parseChargePortInfo.
-  parseChargerStatus(payload) {
+  parseChargerStatus(payload, model = this.model ?? null) {
     const status = new BatteryStatus();
-    const names = { 0xa4: "C1", 0xa5: "C2", 0xa6: "C3", 0xa7: "C4", 0xa8: "A1", 0xa9: "A2" };
-    status.settings = decodeChargerSettings(decodeTlv(stripStatus(payload), { strict: false }));
-    for (const tag of decodeTlv(stripStatus(payload), { strict: false })) {
+    const layout = AnkerSession.chargerPortLayout(model);
+    const tags = decodeTlv(stripStatus(payload), { strict: false });
+    status.settings = decodeChargerSettings(tags);
+
+    // A port block is a 7-byte value (status, V, A, W, little-endian) optionally
+    // prefixed with the data type the setting replies use. Collect them first so
+    // the sequential fallback can number them in the order the device sent.
+    const blocks = [];
+    for (const tag of tags) {
       status.rawTags[tag.tag] = tag.asHex();
-      if (!names[tag.tag]) continue;
-      // Setting replies prefix raw bytes with data type 4.
       const v = tag.value.length === 8 && tag.value[0] === 4 ? tag.value.slice(1) : tag.value;
       if (v.length !== 7) continue;
-      const port = new PortStatus(names[tag.tag]);
+      if (!layout.sequential && !layout.fixed[tag.tag]) continue;
+      blocks.push({ tag: tag.tag, bytes: v });
+    }
+    blocks.sort((a, b) => a.tag - b.tag);
+
+    blocks.forEach((block, index) => {
+      const name = layout.sequential ? `C${index + 1}` : layout.fixed[block.tag];
+      const port = new PortStatus(name);
+      const v = block.bytes;
       port.mode = v[0] === 1 ? 2 : 0;
       port.voltage = (v[1] | v[2] << 8) / 1000;
       port.current = (v[3] | v[4] << 8) / 1000;
       port.reportedPowerW = (v[5] | v[6] << 8) / 100;
       status.ports[port.name] = port;
-    }
+    });
     if (Object.keys(status.ports).length) {
       status.totalOutputW = Math.round(Object.values(status.ports).reduce((sum, port) => sum + port.power, 0) * 100) / 100;
     }

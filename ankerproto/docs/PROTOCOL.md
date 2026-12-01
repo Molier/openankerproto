@@ -464,10 +464,27 @@ Be explicit about the boundaries of this work:
    ```
 
    So on this hardware `0x0500` is acknowledged with `A1 = 0x31` but carries no
-   port, battery or temperature tags. Which opcode *does* return telemetry here
-   is still open; the client now tries the family's charger layout (`0x0200`,
-   group `0x0f`) and live power (`0x050E`) before reporting the attempt log.
-   A capture from a second alt-8c85 device would settle it.
+   port, battery or temperature tags. The charger layout answers instead:
+   `0x0200` (group `0x0f`) returns a 218-byte dump whose `A5` decodes to
+   20.06 V / 2.92 A / 58.2 W on the live connector. The client tries `0x0500`,
+   then `0x0200`, then `0x050E`, and remembers which one answered so it stops
+   re-sending dead commands.
+7. **Port slots are model-specific, not family-specific.** The same 7-byte port
+   block (state, V, A, W, little-endian) lands on a different tag depending on
+   the model:
+
+   | Model | Connectors | C1 | C2 | C3 | Evidence |
+   |---|---|---|---|---|---|
+   | A2345 (250 W) | 6 | `0xA4` | `0xA5` | `0xA6` | app artwork + SolixBLE `prime_charger_250w.py` |
+   | A2687 (160 W) | 3 | `0xA5` | `0xA6` | `0xA7` | SolixBLE `prime_charger_160w.py` |
+
+   Applying the six-slot map to a three-connector device shifts every label by
+   one slot: the connector carrying 57 W shows as `C2` when the same tag is `C1`
+   on the model whose connector count matches what the device reported. Two
+   different 8c85 chargers, two different slot bases — which is why the client
+   names ports from the model's own map when it has one, and otherwise numbers
+   the blocks the device sent (`C1..Cn`) instead of inheriting a sibling's
+   layout.
 
 
 ---

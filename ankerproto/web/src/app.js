@@ -471,6 +471,9 @@ async function connect(_event, authorizedDevice = null) {
     // SKU the device reported, falling back to the advertised name.
     deviceInfo = device;
     if (!activeModel) activeModel = resolveModel(device, connectionInfo.name);
+    // The charger status layout names ports after the model, so the session has
+    // to know which model it is before the first status read.
+    session.model = activeModel;
     device.sku ??= activeModel?.sku ?? null;
     renderDevice(device, connectionInfo.family.name, connectionInfo.name);
     if (activeModel) {
