@@ -18,15 +18,26 @@ const NAME_LIMIT = 3;
  * @param {object|null} input.model      resolved model, if any
  * @param {number} input.portCount       connectors the device reported
  * @param {string|null} input.reportedSku SKU the device reported but we cannot place
+ * @param {object|null} input.identification how the model was arrived at
  * @returns {string[]} one short sentence per line
  */
-export function modelNoteLines({ model, portCount = 0, reportedSku = null }) {
+export function modelNoteLines({ model, portCount = 0, reportedSku = null, identification = null }) {
   const lines = [];
   if (model) {
-    lines.push(`Identified as ${model.name} (${model.sku}).`);
+    if (identification?.kind === "serial-prefix") {
+      // An inference, and a testable one: say what it was based on.
+      lines.push(
+        `Identified as ${model.name} (${model.sku}) from the serial prefix ${identification.prefix}.`,
+      );
+      lines.push(
+        "The device reports no model number itself; this mapping comes from another unit with the same prefix, so the label on the case is the confirmation.",
+      );
+    } else {
+      lines.push(`Identified as ${model.name} (${model.sku}).`);
+    }
     if (model.portLayoutConfirmed) {
       lines.push("Port layout confirmed against the app's per-model artwork.");
-    } else if (!model.ports) {
+    } else if (!model.ports && identification?.kind !== "serial-prefix") {
       lines.push(
         "Name and SKU come from public product data; the layout below is still exactly what the device reports.",
       );

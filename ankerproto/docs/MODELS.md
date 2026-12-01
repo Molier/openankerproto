@@ -120,6 +120,25 @@ What a pulled entry contains — and does not:
 The generated registry always wins, so a pulled label can never shadow a hardware
 description that came from the binary.
 
+### Identification hints
+
+Some firmware reports no SKU at all — the device answers the handshake, streams
+telemetry, and never says what it is. For those, `web/data/model-hints.json`
+records serial-prefix mappings that somebody actually observed on hardware:
+
+```json
+{ "sku": "A2687", "serialPrefixes": ["ASHDJVV1"], "advertisedNames": ["Charging"],
+  "source": "https://github.com/T-REX-XP/Anker-BLE/blob/main/docs/bluetooth-devices.md",
+  "confidence": "community-verified" }
+```
+
+Every entry must cite a source URL: the file records what was observed on a
+device, never a guess from a model name or a marketing page. The client consults
+it last — after a SKU the device reported, and after the advertised name — and
+only when the serial is longer than the prefix. The panel then says the model was
+inferred *from* the prefix and that the label on the case is the confirmation,
+because that is what it is.
+
 When nothing identifies a device, the panel says so and lists the models whose
 *stated* connector count matches what the device reported, so the label on the
 unit is the only thing left to check. `--check` runs in `npm run test:all`: the

@@ -53,6 +53,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 DATA = WEB / "data" / "models-community.json"
 CLOUD = WEB / "data" / "anker-cloud-products.json"
+HINTS = WEB / "data" / "model-hints.json"
 MODULE = WEB / "src" / "community-models.js"
 
 CATALOGUE_URL = "https://www.anker.com/"
@@ -167,6 +168,34 @@ def load_cloud() -> dict[str, dict]:
     }
 
 
+def load_hints() -> dict[str, dict]:
+    """Hand-curated serial/name hints, keyed by SKU. Each one must cite a source."""
+    if not HINTS.exists():
+        return {}
+    payload = json.loads(HINTS.read_text())
+    hints: dict[str, dict] = {}
+    for hint in payload.get("hints", []):
+        sku = hint.get("sku")
+        if not sku or not hint.get("source"):
+            raise SystemExit(f"model-hints.json: entry {sku!r} has no source URL")
+        hints[sku] = hint
+    return hints
+
+
+def apply_hints(models: list[dict], hints: dict[str, dict]) -> list[dict]:
+    """Attach serial/name hints to the models they identify (never create one)."""
+    for model in models:
+        hint = hints.get(model["sku"])
+        if not hint or not model.get("name"):
+            continue
+        model["serialPrefixes"] = list(hint.get("serialPrefixes") or [])
+        model["hintSource"] = hint["source"]
+        model["hintConfidence"] = hint.get("confidence")
+        if hint.get("note"):
+            model["hintNote"] = hint["note"]
+    return models
+
+
 def merge(*layers: tuple[str, dict[str, dict]]) -> list[dict]:
     """Merge sources by SKU. First source wins for the name, all are recorded."""
     merged: dict[str, dict] = {}
@@ -195,6 +224,25 @@ def merge(*layers: tuple[str, dict[str, dict]]) -> list[dict]:
 
 
 def build(offline: bool = False) -> dict:
+    """Fetch + merge. `offline` rebuilds from the committed data instead."""
+    hints = load_hints()
+    if offline:
+        if not DATA.exists():
+            raise SystemExit("--offline needs a committed models-community.json")
+        payload = json.loads(DATA.read_text())
+        payload["models"] = apply_hints(payload["models"], hints)
+        payload["sources"] = [s for s in payload.get("sources", []) if s.get("id") != "model-hints"]
+        if hints:
+            payload["sources"].append(
+                {
+                    "id": "model-hints",
+                    "url": HINTS.relative_to(ROOT).as_posix(),
+                    "note": "hand-curated serial/name hints, each citing an observed device",
+                    "models": len(hints),
+                }
+            )
+        return payload
+
     cloud = load_cloud()
     snapshot = json.loads(CLOUD.read_text()) if CLOUD.exists() else {}
     sources: list[dict] = []
@@ -252,6 +300,17 @@ def build(offline: bool = False) -> dict:
             )
         models.sort(key=lambda m: m["sku"])
         print(f"sitemap-only SKUs (no name): {len(unnamed)}")
+
+    models = apply_hints(models, hints)
+    if hints:
+        sources.append(
+            {
+                "id": "model-hints",
+                "url": HINTS.relative_to(ROOT).as_posix(),
+                "note": "hand-curated serial/name hints, each citing an observed device",
+                "models": len(hints),
+            }
+        )
 
     return {
         "_comment": (

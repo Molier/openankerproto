@@ -18,7 +18,7 @@ import { BluetoothTransport, bluetoothAvailable } from "./bluetooth.js";
 import { RESPONSE_TAGS, OPCODE_NAMES } from "./opcodes.js";
 import { toHex } from "./framing.js";
 import { decodeTlv, stripStatus } from "./tlv.js";
-import { modelBySku, modelFromName } from "./registry.js";
+import { modelBySku, modelBySerialPrefix, modelFromName } from "./registry.js";
 import { modelNoteLines } from "./model-note.js";
 import { renderDevicePanel } from "./schematic.js";
 
@@ -78,6 +78,8 @@ let connectionInfo = null;
 let activeModel = null;
 /** Device info from the handshake: serial, firmware and any SKU it reported. */
 let deviceInfo = null;
+/** How activeModel was arrived at: sku, name or a documented serial prefix. */
+let identification = null;
 
 const MAX_LOG_LINES = 500;
 const protocolDebug = new ProtocolDebug();
@@ -301,6 +303,7 @@ function renderModelNote(ports) {
     model: activeModel,
     portCount: ports.length,
     reportedSku: deviceInfo?.unrecognisedSku ?? null,
+    identification,
   });
   if (ports.length) {
     lines.push(`Device reports ${ports.length} active connector${ports.length === 1 ? "" : "s"}.`);
@@ -309,8 +312,28 @@ function renderModelNote(ports) {
 }
 
 function resolveModel(deviceInfo, deviceName) {
-  // Prefer an explicit SKU from the device, then the advertised name.
-  return modelBySku(deviceInfo?.sku) ?? modelFromName(deviceName) ?? null;
+  // Prefer an explicit SKU from the device, then the advertised name, and only
+  // then a documented serial prefix -- which is an inference, so it is recorded
+  // as such and shown as such.
+  const bySku = modelBySku(deviceInfo?.sku);
+  if (bySku) return { model: bySku, identification: { kind: "sku" } };
+
+  const byName = modelFromName(deviceName);
+  if (byName) return { model: byName, identification: { kind: "name" } };
+
+  const bySerial = modelBySerialPrefix(deviceInfo?.serialNumber);
+  if (bySerial) {
+    return {
+      model: bySerial.model,
+      identification: {
+        kind: "serial-prefix",
+        prefix: bySerial.prefix,
+        source: bySerial.source,
+        confidence: bySerial.confidence,
+      },
+    };
+  }
+  return { model: null, identification: null };
 }
 
 function renderStatus(status) {
@@ -470,14 +493,20 @@ async function connect(_event, authorizedDevice = null) {
     // Demo mode already knows the model exactly; otherwise identify it from the
     // SKU the device reported, falling back to the advertised name.
     deviceInfo = device;
-    if (!activeModel) activeModel = resolveModel(device, connectionInfo.name);
+    if (!activeModel) {
+      const resolved = resolveModel(device, connectionInfo.name);
+      activeModel = resolved.model;
+      identification = resolved.identification;
+    }
     // The charger status layout names ports after the model, so the session has
     // to know which model it is before the first status read.
     session.model = activeModel;
     device.sku ??= activeModel?.sku ?? null;
     renderDevice(device, connectionInfo.family.name, connectionInfo.name);
     if (activeModel) {
-      const source = Array.isArray(activeModel.sources) ? "public product data" : "app registry";
+      const source = identification?.kind === "serial-prefix"
+        ? `serial prefix ${identification.prefix}`
+        : Array.isArray(activeModel.sources) ? "public product data" : "app registry";
       logLine(`model identified from ${source}: ${activeModel.name} (${activeModel.sku})`, "info");
     } else {
       logLine(`model not in registry; using device-reported ports`, "info");
@@ -507,6 +536,7 @@ async function connect(_event, authorizedDevice = null) {
     connectionInfo = null;
     activeModel = null;
     deviceInfo = null;
+    identification = null;
     session = null;
     const suggestion = $("scan-all").checked
       ? " Unfiltered discovery was already selected. Check browser support and the device’s advertising state."
@@ -534,6 +564,7 @@ function handleDisconnect() {
   connectionInfo = null;
   activeModel = null;
   deviceInfo = null;
+  identification = null;
   el.connectBtn.classList.remove("is-connected");
   setBadge("disconnected");
   setConnectStatus("Device disconnected.");
@@ -553,6 +584,7 @@ async function disconnect() {
   connectionInfo = null;
   activeModel = null;
   deviceInfo = null;
+  identification = null;
   el.connectBtn.classList.remove("is-connected");
   setBadge("disconnected");
   setConnectStatus("Disconnected.");

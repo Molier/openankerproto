@@ -823,7 +823,13 @@ export const COMMUNITY_MODELS = [
     "sources": [
       "anker-catalogue"
     ],
-    "namedBy": "anker-catalogue"
+    "namedBy": "anker-catalogue",
+    "serialPrefixes": [
+      "ASHDJVV1"
+    ],
+    "hintSource": "https://github.com/T-REX-XP/Anker-BLE/blob/main/docs/bluetooth-devices.md",
+    "hintConfidence": "community-verified",
+    "hintNote": "Live-verified A2687: serial ASHDJVV1F52301602, advert name 'Charging', GATT 8C85, three port power TLVs. The catalogue lists 'ASHD... serial, name Charging' -> a2687."
   },
   {
     "sku": "A2688",

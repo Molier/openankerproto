@@ -1,0 +1,13 @@
+{
+  "_comment": "Hand-curated identification hints, merged into models-community.json by scripts/pull_models.py. Every entry needs a source URL: this file only records mappings somebody actually observed on hardware, never a guess from a model name or a marketing page.",
+  "hints": [
+    {
+      "sku": "A2687",
+      "serialPrefixes": ["ASHDJVV1"],
+      "advertisedNames": ["Charging"],
+      "source": "https://github.com/T-REX-XP/Anker-BLE/blob/main/docs/bluetooth-devices.md",
+      "confidence": "community-verified",
+      "note": "Live-verified A2687: serial ASHDJVV1F52301602, advert name 'Charging', GATT 8C85, three port power TLVs. The catalogue lists 'ASHD... serial, name Charging' -> a2687."
+    }
+  ]
+}

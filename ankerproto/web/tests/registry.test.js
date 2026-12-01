@@ -9,6 +9,7 @@ import {
   communityModelsWithPortCount,
   isKnownSku,
   modelBySku,
+  modelBySerialPrefix,
   modelFromName,
 } from "../src/registry.js";
 
@@ -76,6 +77,32 @@ test("the merged registry has no duplicate SKUs", () => {
     const key = model.sku.toUpperCase();
     assert.equal(seen.has(key), false, `duplicate ${model.sku}`);
     seen.add(key);
+  }
+});
+
+test("a documented serial prefix identifies a model, with its provenance", () => {
+  const hit = modelBySerialPrefix("ASHDJVV1G03702289");
+  assert.equal(hit?.model.sku, "A2687", "the ASHDJVV1 prefix belongs to A2687");
+  assert.equal(hit.prefix, "ASHDJVV1");
+  assert.match(hit.source, /^https:\/\//, "a hint must cite a source");
+  assert.equal(hit.confidence, "community-verified");
+
+  // Case-insensitive, but never a substring match on a short or absent serial.
+  assert.equal(modelBySerialPrefix("ashdjvv1g03702289")?.model.sku, "A2687");
+  assert.equal(modelBySerialPrefix("ASHDJVV2G03702289"), null);
+  assert.equal(modelBySerialPrefix("ASHDJVV1"), null, "a prefix alone is not a serial");
+  assert.equal(modelBySerialPrefix(""), null);
+  assert.equal(modelBySerialPrefix(null), null);
+});
+
+test("serial hints always cite where they came from", () => {
+  for (const model of COMMUNITY_MODELS) {
+    if (!model.serialPrefixes?.length) continue;
+    assert.ok(model.name, `${model.sku} has a hint but no name`);
+    assert.match(model.hintSource ?? "", /^https:\/\//, `${model.sku} hint has no source URL`);
+    for (const prefix of model.serialPrefixes) {
+      assert.ok(prefix.length >= 6, `${model.sku} prefix ${prefix} is too short to be safe`);
+    }
   }
 });
 

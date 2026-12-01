@@ -78,6 +78,38 @@ export function isKnownSku(value) {
 }
 
 /**
+ * Identify a model from the serial number prefix, e.g. `ASHDJVV1...`.
+ *
+ * Some firmware reports no SKU at all, so the only handle left is a prefix
+ * somebody documented by observing that hardware. That is an inference, not a
+ * reading from the device, so the caller gets what matched and where the
+ * mapping came from -- and the UI says so instead of implying the device
+ * introduced itself.
+ */
+export function modelBySerialPrefix(serial) {
+  const value = String(serial ?? "").trim().toUpperCase();
+  if (value.length < 6) return null;
+  let best = null;
+  for (const model of COMMUNITY) {
+    for (const raw of model.serialPrefixes ?? []) {
+      const prefix = String(raw).toUpperCase();
+      // A prefix has to be a *prefix*: the serial must carry something after
+      // it, otherwise any short string would identify a model.
+      if (!prefix || value.length <= prefix.length || !value.startsWith(prefix)) continue;
+      if (!best || prefix.length > best.prefix.length) {
+        best = {
+          model,
+          prefix,
+          confidence: model.hintConfidence ?? null,
+          source: model.hintSource ?? null,
+        };
+      }
+    }
+  }
+  return best;
+}
+
+/**
  * Community models whose marketing name states a given connector count.
  *
  * Used to offer a short "is it one of these?" list when a device reports

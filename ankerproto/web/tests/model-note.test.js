@@ -20,6 +20,18 @@ test("a community model says where the name came from", () => {
   assert.doesNotMatch(text, /Port layout confirmed/);
 });
 
+test("a model inferred from a serial prefix says so", () => {
+  const model = modelBySku("A2687");
+  const text = modelNoteLines({
+    model,
+    portCount: 3,
+    identification: { kind: "serial-prefix", prefix: "ASHDJVV1", source: "https://example.test", confidence: "community-verified" },
+  }).join(" ");
+  assert.match(text, /Identified as .*A2687\) from the serial prefix ASHDJVV1/);
+  assert.match(text, /reports no model number itself/);
+  assert.doesNotMatch(text, /Port layout confirmed/);
+});
+
 test("an unidentified device offers connector-count candidates, not a verdict", () => {
   const text = modelNoteLines({ model: null, portCount: 3 }).join(" ");
   assert.match(text, /Model not identified yet/);
