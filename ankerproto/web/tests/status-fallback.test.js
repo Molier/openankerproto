@@ -74,6 +74,16 @@ test("resilient status reports every attempt when no layout decodes", async () =
   assert.deepEqual(calls.map((c) => c.command), [0x0500, 0x0200, 0x050E]);
 });
 
+test("the winning layout is polled first on the next read", async () => {
+  const { session, calls } = scriptedSession({ 0x0200: chargerStatusReply() });
+
+  await session.readStatusResilient();
+  calls.length = 0;
+  await session.readStatusResilient();
+
+  assert.deepEqual(calls.map((c) => c.command), [0x0200], "0x0500 is not re-sent once the charger layout answers");
+});
+
 test("a registered A2345 still reads only its own charger command", async () => {
   const { session, calls } = scriptedSession({ 0x0200: chargerStatusReply() });
   session.info.sku = "A2345";

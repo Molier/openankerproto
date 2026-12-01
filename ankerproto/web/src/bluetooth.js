@@ -206,7 +206,11 @@ export class BluetoothTransport extends Transport {
     }
 
     stage("connected", this.family.name);
-    return { name: this.device.name ?? this.device.id, family: this.family };
+    // Windows (and some Android builds) do not expose the advertised name to
+    // Web Bluetooth: `name` is null and `id` is an opaque per-browser token.
+    // Returning the id here made the UI show `9/PVsqM97Z0U3njMkahOcA==` as if it
+    // were the device name.
+    return { name: (this.device.name ?? "").trim() || null, id: this.device.id, family: this.family };
   }
 
   /**

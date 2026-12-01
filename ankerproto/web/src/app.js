@@ -278,7 +278,7 @@ function onProtocolLog(dir, frame, raw) {
 
 function renderDevice(info, familyName, deviceName) {
   el.deviceCard.hidden = false;
-  el.devName.textContent = deviceName || connectionInfo?.name || "(unnamed)";
+  el.devName.textContent = deviceName || connectionInfo?.name || "Unnamed Anker device";
   el.deviceFamily.textContent = familyName ?? "";
   el.devSerial.textContent = info.serialNumber ?? "—";
   el.devFirmware.textContent = info.firmwareVersion ?? "—";
@@ -458,7 +458,9 @@ async function connect(_event, authorizedDevice = null) {
       });
     }
 
-    logLine(`connected to ${connectionInfo.name} (${connectionInfo.family.name})`, "info");
+    logLine(`connected to ${connectionInfo.name ?? "unnamed device"} (${connectionInfo.family.name})`, "info");
+    // The picker id is the only stable handle when the OS hides the name.
+    if (!connectionInfo.name) logLine(`device id (browser token, not a name): ${connectionInfo.id}`, "info");
 
     session = new AnkerSession(transport, { timeout: 5000, onLog: onProtocolLog });
     emptyReads = 0;

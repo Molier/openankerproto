@@ -397,15 +397,23 @@ export class AnkerSession {
    * failure that retries forever.
    */
   async readStatusResilient() {
+    const attempts = this._statusAttempts();
+    // Once a layout has produced measurements for this connection, poll it first:
+    // a command the device does not answer must not be re-sent on every tick.
+    const start = Math.min(this._statusAttempt ?? 0, attempts.length - 1);
     const tried = [];
-    for (const attempt of this._statusAttempts()) {
+    for (let i = start; i < attempts.length; i++) {
+      const attempt = attempts[i];
       const status = await this._readStatusVia(attempt);
       const tags = Object.keys(status.rawTags ?? {})
         .map((tag) => `0x${Number(tag).toString(16).toUpperCase()}`)
         .join(", ");
       tried.push({ label: attempt.label, tags: tags || "none", status });
       this.lastStatusAttempts = tried;
-      if (statusHasMeasurements(status)) return status;
+      if (statusHasMeasurements(status)) {
+        this._statusAttempt = i;
+        return status;
+      }
     }
     const detail = tried.map((t) => `${t.label} → tags ${t.tags}`).join("; ");
     const error = new Error(`The device answered but returned no measurements (${detail}).`);

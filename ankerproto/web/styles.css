@@ -374,6 +374,51 @@ code {
 @media (max-width: 620px) {
   .panel-hero { max-height: 260px; }
 }
+.panel-shot-drawn {
+  color: #8a93a3;
+  padding: 6px 0;
+}
+
+.panel-art {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  display: block;
+}
+
+.art-body {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.35;
+  stroke-width: 2;
+}
+
+.art-port {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.45;
+  stroke-width: 1.5;
+}
+
+.art-port.is-live {
+  fill: currentColor;
+  fill-opacity: 0.7;
+}
+
+.art-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  fill: currentColor;
+  opacity: 0.85;
+}
+
+.art-caption {
+  font-family: var(--mono);
+  font-size: 8px;
+  fill: currentColor;
+  opacity: 0.55;
+}
+
 .panel-shot-missing {
   align-self: center;
   font-family: var(--mono);

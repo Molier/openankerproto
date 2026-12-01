@@ -144,6 +144,86 @@ function loadWithFallback(img, candidates, onAllFailed) {
   img.src = candidates[i++];
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** Create an SVG element with attributes. */
+function svgEl(name, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+  return node;
+}
+
+/** Drawn USB connector glyph: the fallback when no badge artwork exists. */
+function connectorIcon(port) {
+  const usbC = String(port.id).startsWith("C");
+  const svg = svgEl("svg", {
+    viewBox: "0 0 64 48",
+    class: "connector-icon",
+    role: "img",
+    "aria-label": `${port.id} USB-${usbC ? "C" : "A"} ${port.modeName ?? "off"}`,
+  });
+  svg.appendChild(svgEl("rect", {
+    x: 5, y: 10, width: 54, height: 28, rx: usbC ? 14 : 4,
+    fill: "none", stroke: "currentColor", "stroke-width": 3,
+  }));
+  svg.appendChild(svgEl("rect", {
+    x: 15, y: usbC ? 21 : 17, width: 34, height: usbC ? 6 : 10, rx: usbC ? 3 : 1,
+    fill: "currentColor",
+  }));
+  for (const x of [21, 28, 35, 42]) {
+    svg.appendChild(svgEl("line", {
+      x1: x, x2: x, y1: usbC ? 21 : 17, y2: usbC ? 27 : 23,
+      stroke: "var(--surface)", "stroke-width": 2,
+    }));
+  }
+  return svg;
+}
+
+/**
+ * A drawn stand-in for the product render.
+ *
+ * This module's contract is that a missing asset degrades to a drawing rather
+ * than a broken image. Nothing here is model-specific: a generic body outline
+ * plus the connectors the device actually reported, lit when they are carrying
+ * power. It is deliberately abstract — inventing a photorealistic case for a
+ * device we cannot identify would be drawing hardware that may not exist.
+ *
+ * @param {Array<{id: string, modeName: string|null}>} ports
+ */
+function drawDeviceArt(ports = []) {
+  const width = 260;
+  const svg = svgEl("svg", {
+    viewBox: `0 0 ${width} 168`,
+    class: "panel-art",
+    role: "img",
+    "aria-label": `Drawn stand-in for an unidentified device with ${ports.length} reported connector${ports.length === 1 ? "" : "s"}`,
+  });
+
+  svg.appendChild(svgEl("rect", { x: 42, y: 12, width: 176, height: 100, rx: 14, class: "art-body" }));
+
+  const slots = ports.length || 1;
+  const step = 176 / (slots + 1);
+  const drawn = ports.length ? ports : [{ id: "?", modeName: null }];
+  drawn.forEach((port, i) => {
+    const usbA = String(port.id).startsWith("A");
+    const slotWidth = usbA ? 34 : 24;
+    const cx = 42 + step * (i + 1);
+    const live = port.modeName === "input" || port.modeName === "output";
+    svg.appendChild(svgEl("rect", {
+      x: cx - slotWidth / 2, y: 96, width: slotWidth, height: 8, rx: 4,
+      class: live ? "art-port is-live" : "art-port",
+    }));
+    const label = svgEl("text", { x: cx, y: 128, "text-anchor": "middle", class: "art-label" });
+    label.textContent = port.id;
+    svg.appendChild(label);
+  });
+
+  const caption = svgEl("text", { x: width / 2, y: 152, "text-anchor": "middle", class: "art-caption" });
+  caption.textContent = "drawn · no render for this model";
+  svg.appendChild(caption);
+  return svg;
+}
+
 /**
  * Render the panel.
  *
@@ -219,10 +299,6 @@ export function renderDevicePanel(host, opts) {
     anyActive,
   });
 
-  const hero = document.createElement("img");
-  hero.className = "panel-hero";
-  hero.alt = model?.name ? `${model.name} product render` : "Product render";
-  hero.decoding = "async";
   // Try the state-specific render first, then the plain one. A model may ship a
   // variant we did not extract, so the fallback matters.
   if (approximate.length && sku !== "A2345") {
@@ -236,14 +312,29 @@ export function renderDevicePanel(host, opts) {
     );
   }
 
-  const heroCandidates = [];
-  if (variant && sku) heroCandidates.push(new URL(`${sku.toLowerCase()}-${variant.toLowerCase()}.webp`, ASSET_BASE).href);
-  heroCandidates.push(heroSrc(sku));
-  loadWithFallback(hero, heroCandidates.filter(Boolean), () => {
-    shot.appendChild(el("div", "panel-shot-missing", "product render unavailable"));
-  });
-  hero.dataset.variant = variant ?? "hero";
-  shot.appendChild(hero);
+  if (!sku) {
+    // No registry entry means no product render exists at all: every candidate
+    // URL would be built from a null SKU. Draw the device instead of leaving an
+    // empty box behind an <img> with no source, which is what an unregistered
+    // firmware used to get ("product render unavailable" over blank space).
+    shot.classList.add("panel-shot-drawn");
+    shot.appendChild(drawDeviceArt(ports));
+  } else {
+    const hero = document.createElement("img");
+    hero.className = "panel-hero";
+    hero.alt = model?.name ? `${model.name} product render` : "Product render";
+    hero.decoding = "async";
+    const heroCandidates = [];
+    if (variant) heroCandidates.push(new URL(`${sku.toLowerCase()}-${variant.toLowerCase()}.webp`, ASSET_BASE).href);
+    heroCandidates.push(heroSrc(sku));
+    loadWithFallback(hero, heroCandidates.filter(Boolean), () => {
+      // A known model with no extracted artwork is a packaging problem, not a
+      // device we cannot draw, so say so plainly here.
+      shot.appendChild(el("div", "panel-shot-missing", "product render unavailable"));
+    });
+    hero.dataset.variant = variant ?? "hero";
+    shot.appendChild(hero);
+  }
   body.appendChild(shot);
 
   // Live port indicators.
@@ -256,30 +347,22 @@ export function renderDevicePanel(host, opts) {
     const cell = el("div", `port-cell port-${port.modeName ?? "off"}`);
 
     const icon = el("div", "port-icon");
-    if (sku === "A2345") {
-      const usbC = port.id.startsWith("C");
-      const ns = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("viewBox", "0 0 64 48");
-      svg.setAttribute("class", "connector-icon");
-      svg.setAttribute("role", "img");
-      svg.setAttribute("aria-label", `${port.id} USB-${usbC ? 'C' : 'A'} ${port.modeName ?? 'off'}`);
-      const shape = (name, attrs) => {
-        const element = document.createElementNS(ns, name);
-        for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
-        svg.append(element);
-      };
-      shape("rect", { x: 5, y: 10, width: 54, height: 28, rx: usbC ? 14 : 4, fill: "none", stroke: "currentColor", "stroke-width": 3 });
-      shape("rect", { x: 15, y: usbC ? 21 : 17, width: 34, height: usbC ? 6 : 10, rx: usbC ? 3 : 1, fill: "currentColor" });
-      for (const x of [21, 28, 35, 42]) shape("line", { x1: x, x2: x, y1: usbC ? 21 : 17, y2: usbC ? 27 : 23, stroke: "var(--surface)", "stroke-width": 2 });
-      icon.append(svg);
+    // A2345 ships no port badges (its artwork is per-port photos), and an
+    // unregistered model has no artwork at all — both get the drawn connector.
+    const candidates = sku && sku !== "A2345"
+      ? portSrc(sku, port.id, MODE_STATE[port.modeName] ?? "empty")
+      : [];
+    if (!candidates.length) {
+      icon.appendChild(connectorIcon(port));
     } else {
       const img = document.createElement("img");
       img.className = "port-badge";
       img.alt = `${port.id} ${port.modeName ?? ""}`.trim();
       img.decoding = "async";
-      const candidates = portSrc(sku, port.id, MODE_STATE[port.modeName] ?? "empty");
-      loadWithFallback(img, candidates, () => icon.appendChild(el("span", "port-pill", port.id)));
+      // Falling back must not leave the <img> behind: an element with no source
+      // renders the browser's broken-image glyph, which reads as "the app's
+      // images are broken" rather than "this model has no artwork".
+      loadWithFallback(img, candidates, () => icon.appendChild(connectorIcon(port)));
       icon.appendChild(img);
     }
     cell.appendChild(icon);
