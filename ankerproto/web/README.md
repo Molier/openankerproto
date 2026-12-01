@@ -221,6 +221,31 @@ The app does not cover every port/state combination: the A1340 has no
 the panel discloses it, naming the ports whose badges are showing the nearest
 available state.
 
+### A drawn render for models the app never covered
+
+Photographs of a device only exist for the models the vendor app shipped artwork
+for. Newer hardware has none and never will, and a broken-image box is not an
+answer to "what am I looking at".
+
+So the panel draws one: `src/device-art.js` is a small, dependency-free
+generator that turns what is actually known — the model entry and the connectors
+the device reported — into an SVG. It is modular in the boring sense: a body
+component, an optional display strip, a row of connector slots and a caption,
+composed by one exported function. Nothing is fetched, nothing is random, and the
+same input always produces the same bytes, which is what makes it testable.
+
+Two rules keep it honest:
+
+- it draws the connectors the **device reported**, not a guessed layout — USB-A
+  slots are wider than USB-C because they are, and a screen is only drawn when
+  the model's own name says it has one;
+- it says what it is: the caption reads `A2687 · drawn to reported ports`, so the
+  image is never mistaken for a product photograph.
+
+It is used for unregistered models and as the fallback when a registered model's
+photo fails to load, which is exactly the case that used to end in "product
+render unavailable".
+
 ### Port layouts come from evidence, not guesswork
 
 The registry knows 32 SKUs. Where the app ships per-port indicator artwork, the
@@ -452,6 +477,10 @@ web/
 │   ├── tlv.js              TLV codec
 │   ├── opcodes.js          GENERATED — 129 opcodes + TLV tag tables
 │   ├── uuids.js            GENERATED — GATT service families
+│   ├── models.js           GENERATED — model registry from the app binary
+│   ├── community-models.js GENERATED — model names pulled from public data
+│   ├── registry.js         one lookup over both model sources
+│   ├── device-art.js       drawn product render for models with no photo
 │   └── transport.js        simulated device + replay transports for tests
 ├── tests/
 │   ├── protocol.test.js    Node unit tests

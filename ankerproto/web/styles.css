@@ -389,7 +389,9 @@ code {
 .art-body {
   fill: none;
   stroke: currentColor;
-  stroke-opacity: 0.35;
+  /* Slightly stronger than a decorative sketch: for models the app never
+     photographed this drawing *is* the product image, so it has to read. */
+  stroke-opacity: 0.45;
   stroke-width: 2;
 }
 
@@ -416,14 +418,7 @@ code {
   font-family: var(--mono);
   font-size: 8px;
   fill: currentColor;
-  opacity: 0.55;
-}
-
-.panel-shot-missing {
-  align-self: center;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  color: #8a93a3;
+  opacity: 0.68;
 }
 
 /* Port indicator rack */

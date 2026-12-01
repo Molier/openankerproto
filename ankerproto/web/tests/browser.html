@@ -157,6 +157,35 @@
           } catch (err) {
             add("full handshake in browser", false, String(err?.message ?? err));
           }
+
+          // A registered model with no photograph must end up drawn, not blank.
+          // This is the path that used to say "product render unavailable".
+          try {
+            const { renderDevicePanel } = await import("../src/schematic.js");
+            const host = document.createElement("div");
+            host.style.position = "absolute";
+            host.style.left = "-9999px";
+            document.body.appendChild(host);
+            renderDevicePanel(host, {
+              model: { sku: "A2687", name: "Anker Prime Charger (160W, 3 Ports, Smart Display)", portCount: 3 },
+              ports: [
+                { id: "C1", modeName: "output", power: 58.1, voltage: 20.06, current: 2.9 },
+                { id: "C2", modeName: "off", power: 0, voltage: 0, current: 0 },
+                { id: "C3", modeName: "off", power: 0, voltage: 0, current: 0 },
+              ],
+            });
+            // Both candidate photos 404; give the error handlers a moment.
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            const drawn = host.querySelectorAll("svg.panel-art").length;
+            const labels = [...host.querySelectorAll(".art-label")].map((n) => n.textContent);
+            add("a model with no photo falls back to drawn art", drawn === 1 && labels.join(",") === "C1,C2,C3",
+              `svg=${drawn} labels=${labels.join(",")}`);
+            add("no 'render unavailable' text is left behind",
+              !host.textContent.includes("product render unavailable"));
+            host.remove();
+          } catch (err) {
+            add("a model with no photo falls back to drawn art", false, String(err?.message ?? err));
+          }
         } catch (err) {
           add("browser check harness", false, String(err?.stack ?? err));
         }

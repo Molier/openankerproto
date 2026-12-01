@@ -17,6 +17,8 @@
  * missing the panel falls back to a drawn schematic rather than a broken image.
  */
 
+import { renderDeviceArt } from "./device-art.js";
+
 const ASSET_BASE = new URL("../assets/device/", import.meta.url);
 
 /** Path to a model's product render, if it was extracted. */
@@ -180,48 +182,19 @@ function connectorIcon(port) {
 }
 
 /**
- * A drawn stand-in for the product render.
+ * Mount the generated artwork for a device into `host`.
  *
- * This module's contract is that a missing asset degrades to a drawing rather
- * than a broken image. Nothing here is model-specific: a generic body outline
- * plus the connectors the device actually reported, lit when they are carrying
- * power. It is deliberately abstract — inventing a photorealistic case for a
- * device we cannot identify would be drawing hardware that may not exist.
+ * The panel owns the DOM, the generator owns the drawing: `device-art.js` hands
+ * back markup for exactly the connectors the device reported, so a model the app
+ * never shipped a photo for still gets a picture instead of an empty frame.
  *
- * @param {Array<{id: string, modeName: string|null}>} ports
+ * @param {HTMLElement} host
+ * @param {object|null} model registry entry, if any
+ * @param {Array<{id: string, modeName: string|null}>} ports reported ports
  */
-function drawDeviceArt(ports = []) {
-  const width = 260;
-  const svg = svgEl("svg", {
-    viewBox: `0 0 ${width} 168`,
-    class: "panel-art",
-    role: "img",
-    "aria-label": `Drawn stand-in for an unidentified device with ${ports.length} reported connector${ports.length === 1 ? "" : "s"}`,
-  });
-
-  svg.appendChild(svgEl("rect", { x: 42, y: 12, width: 176, height: 100, rx: 14, class: "art-body" }));
-
-  const slots = ports.length || 1;
-  const step = 176 / (slots + 1);
-  const drawn = ports.length ? ports : [{ id: "?", modeName: null }];
-  drawn.forEach((port, i) => {
-    const usbA = String(port.id).startsWith("A");
-    const slotWidth = usbA ? 34 : 24;
-    const cx = 42 + step * (i + 1);
-    const live = port.modeName === "input" || port.modeName === "output";
-    svg.appendChild(svgEl("rect", {
-      x: cx - slotWidth / 2, y: 96, width: slotWidth, height: 8, rx: 4,
-      class: live ? "art-port is-live" : "art-port",
-    }));
-    const label = svgEl("text", { x: cx, y: 128, "text-anchor": "middle", class: "art-label" });
-    label.textContent = port.id;
-    svg.appendChild(label);
-  });
-
-  const caption = svgEl("text", { x: width / 2, y: 152, "text-anchor": "middle", class: "art-caption" });
-  caption.textContent = "drawn · no render for this model";
-  svg.appendChild(caption);
-  return svg;
+function mountDeviceArt(host, model, ports = []) {
+  host.classList.add("panel-shot-drawn");
+  host.insertAdjacentHTML("beforeend", renderDeviceArt({ model, ports }));
 }
 
 /**
@@ -317,8 +290,7 @@ export function renderDevicePanel(host, opts) {
     // URL would be built from a null SKU. Draw the device instead of leaving an
     // empty box behind an <img> with no source, which is what an unregistered
     // firmware used to get ("product render unavailable" over blank space).
-    shot.classList.add("panel-shot-drawn");
-    shot.appendChild(drawDeviceArt(ports));
+    mountDeviceArt(shot, model, ports);
   } else {
     const hero = document.createElement("img");
     hero.className = "panel-hero";
@@ -328,9 +300,10 @@ export function renderDevicePanel(host, opts) {
     if (variant) heroCandidates.push(new URL(`${sku.toLowerCase()}-${variant.toLowerCase()}.webp`, ASSET_BASE).href);
     heroCandidates.push(heroSrc(sku));
     loadWithFallback(hero, heroCandidates.filter(Boolean), () => {
-      // A known model with no extracted artwork is a packaging problem, not a
-      // device we cannot draw, so say so plainly here.
-      shot.appendChild(el("div", "panel-shot-missing", "product render unavailable"));
+      // A registered model with no extracted photograph: newer hardware, or a
+      // model whose artwork simply was not in the APK. Either way the answer is
+      // a drawing of what the device reported, not "product render unavailable".
+      mountDeviceArt(shot, model, ports);
     });
     hero.dataset.variant = variant ?? "hero";
     shot.appendChild(hero);
