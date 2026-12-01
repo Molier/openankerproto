@@ -18,7 +18,8 @@ import { BluetoothTransport, bluetoothAvailable } from "./bluetooth.js";
 import { RESPONSE_TAGS, OPCODE_NAMES } from "./opcodes.js";
 import { toHex } from "./framing.js";
 import { decodeTlv, stripStatus } from "./tlv.js";
-import { MODELS, modelBySku, modelFromName } from "./models.js";
+import { modelBySku, modelFromName } from "./registry.js";
+import { modelNoteLines } from "./model-note.js";
 import { renderDevicePanel } from "./schematic.js";
 
 const $ = (id) => document.getElementById(id);
@@ -75,6 +76,8 @@ let emptyReads = 0;
 let connectionInfo = null;
 /** Registry entry for the connected model, when we can identify it. */
 let activeModel = null;
+/** Device info from the handshake: serial, firmware and any SKU it reported. */
+let deviceInfo = null;
 
 const MAX_LOG_LINES = 500;
 const protocolDebug = new ProtocolDebug();
@@ -294,17 +297,11 @@ function renderDevice(info, familyName, deviceName) {
  */
 function renderModelNote(ports) {
   if (!el.modelNote) return;
-  const lines = [];
-  if (activeModel) {
-    lines.push(`Identified as ${activeModel.name} (${activeModel.sku}).`);
-    if (activeModel.portLayoutConfirmed) {
-      lines.push("Port layout confirmed against the app's per-model artwork.");
-    }
-  } else {
-    lines.push(
-      "Model not identified yet. Ports shown are exactly what the device reported.",
-    );
-  }
+  const lines = modelNoteLines({
+    model: activeModel,
+    portCount: ports.length,
+    reportedSku: deviceInfo?.unrecognisedSku ?? null,
+  });
   if (ports.length) {
     lines.push(`Device reports ${ports.length} active connector${ports.length === 1 ? "" : "s"}.`);
   }
@@ -472,13 +469,16 @@ async function connect(_event, authorizedDevice = null) {
 
     // Demo mode already knows the model exactly; otherwise identify it from the
     // SKU the device reported, falling back to the advertised name.
+    deviceInfo = device;
     if (!activeModel) activeModel = resolveModel(device, connectionInfo.name);
     device.sku ??= activeModel?.sku ?? null;
     renderDevice(device, connectionInfo.family.name, connectionInfo.name);
     if (activeModel) {
-      logLine(`model identified: ${activeModel.name} (${activeModel.sku})`, "info");
+      const source = Array.isArray(activeModel.sources) ? "public product data" : "app registry";
+      logLine(`model identified from ${source}: ${activeModel.name} (${activeModel.sku})`, "info");
     } else {
       logLine(`model not in registry; using device-reported ports`, "info");
+      if (device.unrecognisedSku) logLine(`device reported SKU ${device.unrecognisedSku}`, "info");
     }
     setBadge(isDemo ? "connected" : "initializing", isDemo ? "connected" : "connecting");
     setConnectStatus(
@@ -503,6 +503,7 @@ async function connect(_event, authorizedDevice = null) {
     if (failedTransport) await failedTransport.close().catch(() => {});
     connectionInfo = null;
     activeModel = null;
+    deviceInfo = null;
     session = null;
     const suggestion = $("scan-all").checked
       ? " Unfiltered discovery was already selected. Check browser support and the device’s advertising state."
@@ -529,6 +530,7 @@ function handleDisconnect() {
   el.controlsCard.hidden = true;
   connectionInfo = null;
   activeModel = null;
+  deviceInfo = null;
   el.connectBtn.classList.remove("is-connected");
   setBadge("disconnected");
   setConnectStatus("Device disconnected.");
@@ -547,6 +549,7 @@ async function disconnect() {
   session = null;
   connectionInfo = null;
   activeModel = null;
+  deviceInfo = null;
   el.connectBtn.classList.remove("is-connected");
   setBadge("disconnected");
   setConnectStatus("Disconnected.");

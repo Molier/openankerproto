@@ -235,6 +235,19 @@ layout is **confirmed** from it. Two examples of why that matters:
 Where no artwork exists, the registry stays silent and the panel follows what the
 device reports.
 
+### Newer models: names pulled from public product data
+
+The registry is generated from the app binary, so it stops at the models that
+existed when that APK was built. `scripts/pull_models.py` adds a second layer
+pulled from public Anker product data (`anker.com`'s product catalogue and
+sitemap, plus a snapshot of the mobile-cloud product list), generated into
+`src/community-models.js` and merged by `src/registry.js`.
+
+Pulled entries carry a name, a SKU and their source — and no connector layout, so
+the panel still follows what the device reports. Refresh with `npm run
+models:pull`; `npm run models:check` (part of `npm run test:all`) fails if the
+committed data and the generated module disagree.
+
 ### Model identification is spoof-resistant
 
 A device's BLE name is writable over the air, so name matching is deliberately

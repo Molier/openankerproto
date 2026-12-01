@@ -89,6 +89,42 @@ share one slot and are disambiguated as `A` and `A2` at parse time.
 | `A5341` | Backup Controller | — | — | — | `—` |
 | `A5450` | A5450 Module | — | — | — | `—` |
 
+## Community model labels (pulled, not reverse-engineered)
+
+The registry above only knows what existed when the APK that generated it was
+built. Newer hardware therefore connected, worked, and showed *"Model not in the
+registry yet"* — which is honest, but not useful. A second layer fixes the naming
+without pretending to know the hardware:
+
+```bash
+python3 scripts/pull_models.py            # fetch, merge, rewrite data + module
+python3 scripts/pull_models.py --offline  # rebuild from the committed data
+python3 scripts/pull_models.py --check    # fail if the committed module is stale
+```
+
+| Source | What it gives | Notes |
+|---|---|---|
+| `anker.com` storefront nav payload | SKU + marketing name + product handle | One request; the whole catalogue is embedded in `__NEXT_DATA__` |
+| `anker.com` product sitemap | The set of SKUs the site publishes | Names are not in the sitemap, so these entries stay unnamed |
+| Anker mobile-cloud catalogue snapshot (`web/data/anker-cloud-products.json`) | SKU + name + category | Captured from the public example payloads in `thomluther/anker-solix-api`; works offline |
+
+What a pulled entry contains — and does not:
+
+- `sku`, `name`, `category`, `handles`, `sources` (provenance per entry).
+- `portCount` **only** when the marketing name states it ("160W, 3 Ports"), and
+  never expanded into `C1, C2, ...`: a layout pulled from a slug would draw
+  hardware that does not exist, which is the one thing this project refuses to do.
+- No UUIDs, no artwork ids, no `portLayoutConfirmed`.
+
+`web/src/registry.js` merges both layers and is what the rest of the app imports.
+The generated registry always wins, so a pulled label can never shadow a hardware
+description that came from the binary.
+
+When nothing identifies a device, the panel says so and lists the models whose
+*stated* connector count matches what the device reported, so the label on the
+unit is the only thing left to check. `--check` runs in `npm run test:all`: the
+committed data and the generated module can never drift apart.
+
 ## Adding a model
 
 Both files are generated. If you have a device that is not listed:

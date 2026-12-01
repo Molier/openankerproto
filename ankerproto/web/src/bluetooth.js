@@ -18,7 +18,7 @@
  */
 
 import { buildFrame, xorChecksum } from "./framing.js";
-import { MODELS } from "./models.js";
+import { MODELS } from "./registry.js";
 import { Transport } from "./session.js";
 import { ADVERTISED_16BIT_UUIDS, UUID_FAMILIES } from "./uuids.js";
 

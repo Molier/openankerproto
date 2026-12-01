@@ -31,7 +31,7 @@ import {
   Opcode,
 } from "./opcodes.js";
 import { Tlv, decodeTlv, encodeTlv, stripStatus } from "./tlv.js";
-import { isKnownSku } from "./models.js";
+import { isKnownSku } from "./registry.js";
 
 /**
  * Run an async crypto operation without letting unhandled rejections escape,
@@ -307,7 +307,12 @@ export class AnkerSession {
         // firmware than an unknown product.
         const v = AnkerSession._trim(tag).toUpperCase();
         if (isKnownSku(v)) this.info.sku = v;
-        else if (v) this._unrecognisedSku = v;
+        else if (v) {
+          // Keep it: an unknown SKU is the one useful hint a device gives about
+          // what it is, and the UI can ask the user to match it.
+          this._unrecognisedSku = v;
+          this.info.unrecognisedSku = v;
+        }
       }
     }
   }

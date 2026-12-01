@@ -1,0 +1,182 @@
+{
+  "_comment": "Snapshot of the Anker mobile-cloud product catalogue (the list the app shows when adding a device). Taken from the public example payloads in github.com/thomluther/anker-solix-api (examples/MI80_Standalone/list_products.json). SKU, name and category only: enough to label a device, no images or marketing copy.",
+  "source": "https://github.com/thomluther/anker-solix-api/blob/main/examples/MI80_Standalone/list_products.json",
+  "fetched": "2026-12-01",
+  "products": [
+    {
+      "sku": "A1722",
+      "name": "SOLIX C300",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1723",
+      "name": "SOLIX C300X",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1725",
+      "name": "SOLIX C200(X)",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1726",
+      "name": "SOLIX C300 DC",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1727",
+      "name": "SOLIX C200 DC",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1728",
+      "name": "SOLIX C300X DC",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1729",
+      "name": "SOLIX C200X DC",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1753",
+      "name": "SOLIX C800",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1754",
+      "name": "SOLIX C800 Plus",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1755",
+      "name": "SOLIX C800X",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1761",
+      "name": "SOLIX C1000(X)",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1762",
+      "name": "Portable Power Station 1000",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1770",
+      "name": "F1200 (Bluetooth)",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1771",
+      "name": "F1200 (Bluetooth and WLAN)",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1772",
+      "name": "SOLIX F1500",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1780",
+      "name": "767 PowerHouse (SOLIX F2000)",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1780P",
+      "name": "767 Power House (SOLIX F2000) with WLAN",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1781",
+      "name": "SOLIX F2600",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1790",
+      "name": "SOLIX F3800",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A1790P",
+      "name": "SOLIX F3800 Plus",
+      "category": "Portable Power Station"
+    },
+    {
+      "sku": "A17A0",
+      "name": "Powered Cooler 30",
+      "category": "Powered Cooler"
+    },
+    {
+      "sku": "A17A1",
+      "name": "Powered Cooler 40",
+      "category": "Powered Cooler"
+    },
+    {
+      "sku": "A17A2",
+      "name": "Powered Cooler 50",
+      "category": "Powered Cooler"
+    },
+    {
+      "sku": "A17A4",
+      "name": "SOLIX Everfrost 2 40L",
+      "category": "Powered Cooler"
+    },
+    {
+      "sku": "A17A5",
+      "name": "SOLIX Everfrost 2 58L",
+      "category": "Powered Cooler"
+    },
+    {
+      "sku": "A17C0",
+      "name": "Solarbank E1600",
+      "category": "Balcony Solar Power System"
+    },
+    {
+      "sku": "A17C1",
+      "name": "Solarbank 2 E1600 Pro",
+      "category": "Balcony Solar Power System"
+    },
+    {
+      "sku": "A17C2",
+      "name": "Solarbank 2 E1600 AC",
+      "category": "Balcony Solar Power System"
+    },
+    {
+      "sku": "A17C3",
+      "name": "Solarbank 2 E1600 Plus",
+      "category": "Balcony Solar Power System"
+    },
+    {
+      "sku": "A17X7",
+      "name": "Smart Meter",
+      "category": "Accessory"
+    },
+    {
+      "sku": "A17X8",
+      "name": "Smart Plug",
+      "category": "Accessory"
+    },
+    {
+      "sku": "A2345",
+      "name": "250W Prime Charger",
+      "category": "Charging Station"
+    },
+    {
+      "sku": "A5140",
+      "name": "MI60 Microinverter",
+      "category": "Balcony Solar Power System"
+    },
+    {
+      "sku": "A5143",
+      "name": "MI80 Microinverter(BLE)",
+      "category": "Balcony Solar Power System"
+    },
+    {
+      "sku": "A91B2",
+      "name": "240W Charging Station",
+      "category": "Charging Station"
+    }
+  ]
+}
